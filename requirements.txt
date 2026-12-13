@@ -1,0 +1,4 @@
+# GRAMMAR / grammar-research runtime dependency.
+# Everything else (math, random, os, time, json, csv, copy) is the Python
+# standard library.
+cmu-graphics>=2.0.5

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# macOS
+.DS_Store
+
+# Generated experiment output (runtime artifacts, not source)
+exports/
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+
+# Temporary / scratch files
+_*.py
+*.tmp
+*.bak
+*_backup.py
