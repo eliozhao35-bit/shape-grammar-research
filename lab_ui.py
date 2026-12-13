@@ -585,7 +585,7 @@ def _drawExplore(app, L):
               font='monospace')
 
     # tree strip
-    _drawTreeStrip(app, L, app.canvasW - TREE_W, 0, TREE_W, app.height)
+    _drawTreeStrip(app, L, *_treeStripRect(app))
 
 
 def _collectTreeLayout(d):
@@ -596,20 +596,21 @@ def _collectTreeLayout(d):
     return byDepth
 
 
-def _drawTreeStrip(app, L, rx, ry, rw, rh):
-    d = L.derivation
-    drawRect(rx, ry, rw, rh, fill=app.panelBg)
-    drawLine(rx, ry, rx, ry + rh, fill=app.gray, lineWidth=1)
-    drawLabel('DERIVATION TREE', rx + 12, 22, size=11, align='left',
-              fill=app.grayText, font='monospace', bold=True)
+# The rect reserved for the derivation-tree strip in EXPLORE mode. Pure
+# function of the canvas size, so the renderer and the click hit-tester agree.
+def _treeStripRect(app):
+    return (app.canvasW - TREE_W, 0, TREE_W, app.height)
 
+
+# PURE: node id -> (x, y) screen position, derived only from the derivation
+# and the strip rect. No side effects, no caching. Called by BOTH the renderer
+# and the click handler so they stay in sync without storing anything on app.
+def _treeNodePositions(d, rx, rw, rh):
     byDepth = _collectTreeLayout(d)
     maxDepth = max(byDepth.keys()) if byDepth else 0
     topY = 48
     botY = rh - 70
     rowH = (botY - topY) / max(1, maxDepth)
-
-    # position cache nid -> (x, y)
     pos = {}
     for depth, nodes in byDepth.items():
         y = topY + depth * rowH
@@ -617,6 +618,17 @@ def _drawTreeStrip(app, L, rx, ry, rw, rh):
         for i, node in enumerate(nodes):
             x = rx + 20 + (rw - 40) * ((i + 1) / (n + 1))
             pos[node.nid] = (x, y)
+    return pos
+
+
+def _drawTreeStrip(app, L, rx, ry, rw, rh):
+    d = L.derivation
+    drawRect(rx, ry, rw, rh, fill=app.panelBg)
+    drawLine(rx, ry, rx, ry + rh, fill=app.gray, lineWidth=1)
+    drawLabel('DERIVATION TREE', rx + 12, 22, size=11, align='left',
+              fill=app.grayText, font='monospace', bold=True)
+
+    pos = _treeNodePositions(d, rx, rw, rh)   # local only; no state written
 
     # edges first, colored by the CHILD's provenance (who drove the transition)
     for node in d.nodes.values():
@@ -645,8 +657,6 @@ def _drawTreeStrip(app, L, rx, ry, rw, rh):
     drawLabel(f'nodes {len(d.nodes)}  leaves {d.branchCount()}',
               rx + 12, rh - 28, size=10, align='left', fill=app.grayText,
               font='monospace')
-    # stash positions for hit-testing
-    L._treePos = pos
 
 
 # --- COMPARE: three regimes side by side ------------------------------
@@ -761,8 +771,10 @@ def labCanvasClick(app, mx, my):
     if mx >= app.canvasW:
         return False
 
-    # tree strip hit-test (jump to node)
-    treePos = getattr(L, '_treePos', {})
+    # tree strip hit-test (jump to node). Recompute positions with the SAME
+    # pure function the renderer uses - no cached state is read or written.
+    rx, ry, rw, rh = _treeStripRect(app)
+    treePos = _treeNodePositions(L.derivation, rx, rw, rh)
     for nid, (x, y) in treePos.items():
         if (mx - x) ** 2 + (my - y) ** 2 <= 100:   # within ~10px
             L.derivation.jumpTo(nid)

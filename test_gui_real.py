@@ -19,7 +19,12 @@ import sys
 import traceback
 
 import cmu_graphics
+import cmu_graphics.cmu_graphics as _cgm
 cmu_graphics.runApp = lambda *a, **k: None   # never open a window
+
+# cmu_graphics' own full-app-state hash, used by its MVC checker. Reusing it
+# makes this test detect the exact violations the live framework detects.
+_appHash = _cgm.appHash
 
 import runpy
 sys.argv = ['main.py']
@@ -41,12 +46,23 @@ def record(name, ok, err=None):
 
 
 def redraw(name):
-    # Emulate cmu_graphics' own redraw window: drawing allowed, app writes
-    # guarded (this is what makes the test faithful to the live app).
+    # Faithful to cmu_graphics' redrawAllWrapper: it hashes the ENTIRE app
+    # state before and after redrawAll and raises MvcException if they differ.
+    # We run that SAME snapshot check here, so any mutation of app state during
+    # rendering - including nested objects, lists, dicts, or cached values on
+    # app.lab - fails this test. This is the check the old (inRedrawAll-only)
+    # version missed, which let a live crash through while tests passed.
     realapp._app.inRedrawAll = True
     try:
+        h1 = _appHash()
         g.redrawAll(realapp)
-        record('draw: ' + name, True)
+        h2 = _appHash()
+        if h1 != h2:
+            record('draw (read-only): ' + name, False,
+                   AssertionError('app state changed during redrawAll '
+                                  '(MVC violation: the view mutated the model)'))
+        else:
+            record('draw (read-only): ' + name, True)
     except Exception as e:
         record('draw: ' + name, False, e)
     finally:
