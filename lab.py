@@ -47,9 +47,7 @@ import random
 import main as g   # geometry + rule primitives only (guarded import, no GUI)
 
 
-# ----------------------------------------------------------------------
 # RULE LIBRARY
-# ----------------------------------------------------------------------
 # A named collection of rules so experiments are never limited to one global
 # rule. The three originals (branch / spiral / hybrid) come straight from
 # main.makeRules(); two extra rules give the library enough variety for
@@ -83,9 +81,7 @@ def makeLibrary():
 LIBRARY_ORDER = ['branch', 'spiral', 'hybrid', 'split', 'crown']
 
 
-# ----------------------------------------------------------------------
 # GEOMETRY STATE HELPERS
-# ----------------------------------------------------------------------
 # A "state" is a flat list of Shape objects (the current frontier). Each shape
 # carries a stable integer id (sid) so selection survives across inspection
 # and so a node can record exactly which shapes a rule targeted.
@@ -125,9 +121,7 @@ def stateSignature(shapes):
     return sorted([str(shapeSignature(s)) for s in shapes])
 
 
-# ----------------------------------------------------------------------
 # AUTOMATIC RULE-SELECTION POLICY  (documented + reproducible)
-# ----------------------------------------------------------------------
 # The automatic regime must be fully reproducible from (seed, rule set). The
 # policy below is intentionally simple and written down so experiments can be
 # repeated exactly.
@@ -174,9 +168,7 @@ class AutoPolicy:
         return rng.choice(self.ruleNames)
 
 
-# ----------------------------------------------------------------------
 # DERIVATION TREE NODE  (P1)
-# ----------------------------------------------------------------------
 
 class DerivNode:
     _counter = [0]
@@ -223,9 +215,7 @@ class DerivNode:
         DerivNode._counter[0] = 0
 
 
-# ----------------------------------------------------------------------
 # DERIVATION  (P0 engine + P1 tree, combined)
-# ----------------------------------------------------------------------
 
 class Derivation:
     """An interactive, branching derivation.
@@ -249,7 +239,7 @@ class Derivation:
         self.nodes = {}                 # nid -> DerivNode (whole tree)
         self._nextSid = 0
 
-    # --- construction -------------------------------------------------
+    # construction
     def start(self, seedShape):
         """Begin a derivation from a single seed shape (deep-copied)."""
         s = g.Shape(seedShape.kind, seedShape.x, seedShape.y,
@@ -264,7 +254,7 @@ class Derivation:
         self.nodes[node.nid] = node
         return node
 
-    # --- internal: build a successor node from a target set -----------
+    # internal: build a successor node from a target set
     def _makeSuccessor(self, rule, targetIds, provenance):
         """Core transition. Produces the next frontier under the contract:
         matched targets -> children; everything else carried forward."""
@@ -322,7 +312,7 @@ class Derivation:
         c.sid = shape.sid
         return c
 
-    # --- P0: advance automatically (policy-driven) --------------------
+    # P0: advance automatically (policy-driven)
     def stepAuto(self):
         """Advance one generation using the automatic policy on the WHOLE
         frontier. Returns (node, capped)."""
@@ -332,7 +322,7 @@ class Derivation:
         allIds = [s.sid for s in self.current.state]
         return self._makeSuccessor(rule, allIds, 'algorithm')
 
-    # --- P0: targeted human application -------------------------------
+    # P0: targeted human application
     def applyRuleToTargets(self, ruleName, targetIds):
         """Apply a named rule to a chosen subset of the current frontier.
         Unselected shapes are carried forward unchanged. Returns (node, capped).
@@ -341,7 +331,7 @@ class Derivation:
         self.stepIndex += 1
         return self._makeSuccessor(rule, targetIds, 'human')
 
-    # --- P1: navigate + branch ----------------------------------------
+    # P1: navigate + branch
     def jumpTo(self, nid):
         """Return to an earlier (or any) node without mutating it."""
         node = self.nodes[nid]
@@ -355,7 +345,7 @@ class Derivation:
         rule = self.library[ruleName]
         return [s.sid for s in self.current.state if rule.matches(s)]
 
-    # --- introspection ------------------------------------------------
+    # introspection
     def frontier(self):
         return self.current.state
 
@@ -373,9 +363,7 @@ class Derivation:
         return [n for n in self.nodes.values() if n.provenance == 'human']
 
 
-# ----------------------------------------------------------------------
 # METRICS  (P2 instrumentation)
-# ----------------------------------------------------------------------
 # These document observable decisions and outcomes. There is deliberately NO
 # single "agency score": the metrics report what happened, they do not claim
 # to quantify agency.
@@ -450,9 +438,7 @@ def _centroid(shape):
     return (sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n)
 
 
-# ----------------------------------------------------------------------
 # EXPERIMENT HARNESS  (P2)
-# ----------------------------------------------------------------------
 # Runs the three regimes from IDENTICAL starting conditions: same seed shape,
 # same rule library, same seed, same maxShapes. The scripted regimes below are
 # what the GUI records interactively; exposing them here also lets the
@@ -508,9 +494,7 @@ def runHybrid(seedShape, seed, policy, plan, maxShapes=4000):
     return d
 
 
-# ----------------------------------------------------------------------
 # EXPORT  (P2): structured JSON + CSV
-# ----------------------------------------------------------------------
 
 def nodeStateToDict(node):
     out = []

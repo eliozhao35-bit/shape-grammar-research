@@ -13,7 +13,7 @@ Run:  python test_gui_smoke.py
 import sys
 import types
 
-# --- stub cmu_graphics BEFORE importing main --------------------------
+# stub cmu_graphics BEFORE importing main
 calls = {'draw': 0}
 
 

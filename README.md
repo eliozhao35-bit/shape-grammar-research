@@ -67,6 +67,30 @@ python main.py
 The Grammar tab is shown first. Click the **Lab** tab to enter the research
 workspace.
 
+## Computational methodology
+
+The research question concerns the *distribution of agency* between designer
+and algorithm. To make that observable, the Lab runs the same starting
+conditions — identical seed geometry, rule library, seed value, and shape cap
+— under three regimes and records who decided what at each step:
+
+- **Automatic.** The algorithm applies a rule to the whole frontier each step,
+  following a documented, reproducible policy (`AutoPolicy` in `lab.py`):
+  `fixed` applies one rule every step; `cycle` rotates through a rule list;
+  `random` draws a rule from a seeded generator advanced in lock-step with the
+  derivation, so a given seed reproduces the run exactly.
+- **Human-guided.** At each step the user chooses the rule and the target
+  shapes explicitly.
+- **Hybrid.** Automatic stepping proceeds until the user intervenes on selected
+  shapes, then hands control back to the algorithm.
+
+Every transition is stored as an immutable node carrying its geometric state,
+parent, depth, applied rule, targeted shapes, provenance (seed / algorithm /
+human), and RNG state. Because nodes are never mutated after creation,
+returning to an earlier state and branching produces an independent trajectory
+whose history stays intact — which is what makes before/after comparison and
+the geometric difference metric meaningful.
+
 ### Using the Lab
 
 - **mode** toggles `explore` ⟷ `compare`.
@@ -113,10 +137,11 @@ requirements.txt    Runtime dependency.
 
 ## Notes on origin
 
-GRAMMAR started as a course term project and was then substantially extended
-into the research instrument described here. Some inline comments retain
-"EXEMPT / NON-EXEMPT" labels from that origin; they have no effect on the
-software. Portions of the codebase were developed with AI assistance.
+GRAMMAR started as a course term project (an interactive shape-grammar drawing
+tool) and was then substantially extended into the research instrument
+described here: the incremental derivation engine, the branching derivation
+history, and the comparative research workspace are the new contributions.
+Portions of the codebase were developed with AI assistance.
 
 ## License
 

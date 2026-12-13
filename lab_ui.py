@@ -34,9 +34,7 @@ import lab
 REGIMES = ['automatic', 'human-guided', 'hybrid']
 
 
-# ----------------------------------------------------------------------
 # STATE
-# ----------------------------------------------------------------------
 
 class LabState:
     """All research-workspace state, hung off app.lab."""
@@ -60,7 +58,7 @@ class LabState:
         self.derivation = None
         self.resetDerivation(app)
 
-    # --- policy helpers ------------------------------------------------
+    # policy helpers
     def makePolicy(self):
         return lab.AutoPolicy(self.policyKind, list(self.policyRules), self.seed)
 
@@ -99,9 +97,7 @@ def ensureLab(app):
     return app.lab
 
 
-# ----------------------------------------------------------------------
 # ACTIONS
-# ----------------------------------------------------------------------
 
 def actStepAuto(app):
     L = ensureLab(app)
@@ -200,7 +196,7 @@ def actToggleMode(app):
     L.mode = 'COMPARE' if L.mode == 'EXPLORE' else 'EXPLORE'
 
 
-# --- COMPARE: capture the current derivation into a regime slot --------
+# COMPARE: capture the current derivation into a regime slot
 
 def actCaptureRegime(app):
     L = ensureLab(app)
@@ -292,9 +288,7 @@ def actExport(app):
         L.notify(app, 'export failed: ' + str(e))
 
 
-# ----------------------------------------------------------------------
 # WIDGET CONSTRUCTION  (built into app.widgetsByTab['Lab'])
-# ----------------------------------------------------------------------
 
 # Vertical layout constants, kept in one place so headings (drawn in the
 # View) and controls (built here) never collide. Each section = a heading
@@ -381,9 +375,7 @@ def _setSeed(app, v):
     L.resetDerivation(app)
 
 
-# ----------------------------------------------------------------------
 # PANEL HEADINGS (text drawn by main.drawPanel when the Lab tab is active)
-# ----------------------------------------------------------------------
 
 def _wrap(text, width):
     """Greedy word-wrap into lines of at most `width` characters."""
@@ -452,9 +444,7 @@ def drawLabHeadings(app, sectionLabel):
               font='monospace', bold=True)
 
 
-# ----------------------------------------------------------------------
 # CANVAS RENDERING
-# ----------------------------------------------------------------------
 
 def _drawShapeInRect(app, shape, ox, oy, sx, sy, color, width, fillRing=None):
     """Draw a shape mapped into a sub-rect via scale (sx, sy) + offset.
@@ -537,7 +527,7 @@ def _drawLabStatus(app, L):
                   font='monospace')
 
 
-# --- EXPLORE: big canvas + tree strip ---------------------------------
+# EXPLORE: big canvas + tree strip
 
 TREE_W = 230
 
@@ -659,7 +649,7 @@ def _drawTreeStrip(app, L, rx, ry, rw, rh):
               font='monospace')
 
 
-# --- COMPARE: three regimes side by side ------------------------------
+# COMPARE: three regimes side by side
 
 def _drawCompare(app, L):
     drawLabel('RESEARCH WORKSPACE  .  COMPARATIVE DERIVATION',
@@ -759,9 +749,7 @@ def _drawMiniTree(app, d, rx, ry, rw, rh):
         drawCircle(x, y, 4, fill=fill, border=app.ink, borderWidth=1)
 
 
-# ----------------------------------------------------------------------
 # MOUSE: shape selection (EXPLORE) + tree node jump
-# ----------------------------------------------------------------------
 
 def labCanvasClick(app, mx, my):
     """Handle a click on the Lab canvas. Returns True if consumed."""

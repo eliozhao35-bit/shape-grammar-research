@@ -1,28 +1,26 @@
-# GRAMMAR - an experimental computational drawing instrument
-# GRAMMAR - an interactive shape-grammar studio and computational-design
-# research instrument.
-#
-# This file contains the core generative-drawing application:
-#   - geometry representation and the local-to-world transform pipeline,
-#   - production rules (parent -> children) with transform composition,
-#   - recursive generation with per-generation storage, depth control,
-#     conditional rule matching by kind, and a shape-count cap,
-#   - an interactive studio UI (canvas + tabbed control panel, reusable
-#     buttons/sliders, and a rule editor for child specs and match kinds),
-#   - seeded controlled randomness, generation playback, sinusoidal
-#     parameter modulation, SVG export, and viewport navigation.
-#
-# The research layer (the "Lab" tab) lives in lab.py and lab_ui.py and turns
-# this tool into an interactive computational-design laboratory: incremental
-# derivation, a branching derivation history, and a comparative research
-# workspace. See README.md.
-#
-# Some inline comments label features "NON-EXEMPT" / "EXEMPT"; these are
-# historical annotations from the project's origin as a course term project
-# and have no bearing on how the software runs.
-#
-# Portions of this codebase were developed with AI assistance.
+"""GRAMMAR - an interactive shape-grammar studio and computational-design
+research instrument.
 
+This module is the core generative-drawing application:
+
+- geometry representation and the local-to-world transform pipeline,
+- production rules (parent -> children) with transform composition,
+- recursive generation with per-generation storage, depth control,
+  conditional rule matching by kind, and a shape-count cap,
+- an interactive studio UI (canvas and tabbed control panel, reusable
+  buttons/sliders, and a rule editor for child specs and match kinds),
+- seeded controlled randomness, generation playback, sinusoidal parameter
+  modulation, SVG export, and viewport navigation.
+
+The research layer (the "Lab" tab) lives in ``lab.py`` and ``lab_ui.py`` and
+turns this tool into an interactive computational-design laboratory:
+incremental derivation, a branching derivation history, and a comparative
+research workspace. See README.md.
+
+GRAMMAR began as a course term project and was subsequently extended into the
+research instrument described here. Portions of the codebase were developed
+with AI assistance.
+"""
 
 from cmu_graphics import *
 import math
@@ -32,9 +30,8 @@ import time
 
 
 # ---------------- MODEL ----------------
-# NON-EXEMPT throughout: shape representation, geometry transforms,
-# production rules, childSpec, rule matching/copying, and the seeded
-# controlled-randomness Variation class.
+# Shape representation, geometry transforms, production rules, childSpec, rule
+# matching/copying, and the seeded controlled-randomness Variation class.
 
 KINDS = ['square', 'triangle', 'circle']
 
@@ -54,6 +51,10 @@ def localPoints(kind):
 
 
 class Shape:
+    """A positioned primitive (square, triangle, or circle) with an affine
+    transform: world center, pixel scale, rotation in degrees, and an optional
+    reflection across the local y-axis."""
+
     def __init__(self, kind, x, y, scale=100, angle=0, reflected=False,
                  color='black'):
         self.kind = kind
@@ -123,11 +124,14 @@ class Shape:
                      color=self.color)
 
 
-# A Rule turns one parent Shape into a list of child Shapes. Each child
-# spec is a dict: kind (None = inherit parent), dx, dy, scale, angle, flip.
-# matchKinds is the conditional-matching set: a list of kinds the rule
-# applies to, or None to apply to any kind.
 class Rule:
+    """A production rule mapping one parent Shape to a list of child Shapes.
+
+    Each child spec is a dict (kind, dx, dy, scale, angle, flip), where
+    kind=None inherits the parent's kind. ``matchKinds`` is the conditional-
+    matching set: a list of kinds the rule applies to, or None for any kind.
+    """
+
     def __init__(self, name, childSpecs, matchKinds=None):
         self.name = name
         self.childSpecs = childSpecs
@@ -158,15 +162,16 @@ def childSpec(kind=None, dx=0.0, dy=0.0, scale=0.5, angle=0.0, flip=False):
             'scale': scale, 'angle': angle, 'flip': flip}
 
 
-# ===== EXEMPT CODE: controlled randomness (Variation class) =====
-# Supplementary feature. Covers the Variation class (__init__ and apply):
-# seeded jitter of position/angle/scale and probabilistic omission of
-# children. Does not count toward assessed features or sophistication.
-# Controlled randomness (Molnar-style "parametric disorder"). All jitter is
-# drawn from a SEEDED random generator so the same seed reproduces exactly
-# the same composition - essential for demos and debugging. amounts are the
+# Controlled randomness (Molnar-style "parametric disorder"): seeded jitter of
+# position/angle/scale and probabilistic omission of children. All jitter is
+# drawn from a SEEDED generator so the same seed reproduces exactly the same
+# composition - essential for demos and debugging. amounts are the
 # maximum deviation; omission is a probability (0..1) of dropping a child.
 class Variation:
+    """Seeded, reproducible perturbation of generated children: position,
+    angle, and scale jitter plus probabilistic omission. The same seed always
+    reproduces the same composition."""
+
     def __init__(self, enabled=False, seed=1, posAmount=0.0, angleAmount=0.0,
                  scaleAmount=0.0, omission=0.0):
         self.enabled = enabled
@@ -193,7 +198,6 @@ class Variation:
         if self.scaleAmount != 0:
             child.scale *= 1 + rng.uniform(-1, 1) * self.scaleAmount
         return child
-# ===== END EXEMPT CODE: controlled randomness (Variation class) =====
 
 
 def makeRules():
@@ -218,9 +222,9 @@ def makeRules():
 
 
 # ---------------- GENERATION (recursion) ----------------
-# NON-EXEMPT: recursive generation (generate, _expand), depth control,
+# recursive generation (generate, _expand), depth control,
 # conditional matching, and the shape cap. The variation-specific
-# branches inside are EXEMPT and marked inline below.
+# branches inside
 # generations[0] is the seed layer; each deeper layer holds children of
 # the previous layer's matching shapes. Recursion stops at depth 0, when
 # nothing matches (branch terminates), or at the shape cap (anti-freeze).
@@ -228,13 +232,11 @@ def makeRules():
 def generate(shapes, rule, depth, maxShapes, variation=None):
     generations = [list(shapes)]
     total = len(shapes)
-    # ===== EXEMPT CODE: variation RNG init (controlled randomness) =====
     # Seeds a per-call RNG only when variation is enabled. Without
     # variation, rng stays None and recursion runs unperturbed.
     rng = None
     if variation is not None and variation.enabled:
         rng = random.Random(variation.seed)
-    # ===== END EXEMPT CODE: variation RNG init =====
     _expand(shapes, rule, depth, maxShapes, generations, total,
             variation, rng)
     return generations
@@ -251,7 +253,6 @@ def _expand(parents, rule, depth, maxShapes, generations, total,
         for child in rule.apply(parent):
             if total >= maxShapes:        # stop mid-rule once capped
                 break
-            # ===== EXEMPT CODE: variation branch (controlled randomness) =====
             # Perturbs or omits the child when variation is active. With
             # variation None this branch is skipped and the child is kept
             # exactly as the core rule produced it.
@@ -259,7 +260,6 @@ def _expand(parents, rule, depth, maxShapes, generations, total,
                 child = variation.apply(rng, child)
                 if child is None:         # omitted by randomness
                     continue
-            # ===== END EXEMPT CODE: variation branch =====
             nextGen.append(child)
             total += 1
         if total >= maxShapes:
@@ -271,13 +271,11 @@ def _expand(parents, rule, depth, maxShapes, generations, total,
                    variation, rng)
 
 
-# ================================================================
-# EXEMPT (supplementary): SVG serialization, export, file handling.
+# SVG serialization, export, file handling.
 # Covers: shapeInCanvas, shapeToSvg, buildSvg, writeSvg.
-# Does not count toward assessed features. Reuses the non-exempt
+# Reuses the non-exempt
 # worldPoints/worldCircle geometry to write a standard-library SVG file,
 # clipped to the canvas bounds.
-# ================================================================
 
 def shapeInCanvas(shape, w, h):
     # Keep a shape if its center is within a margin of the canvas; this
@@ -329,15 +327,17 @@ def writeSvg(svgText, folder='exports'):
         f.write(svgText)
     return path
 
-# ================ END EXEMPT: SVG export ========================
-
 
 # ---------------- UI TOOLKIT ----------------
-# NON-EXEMPT: Button and Slider reusable widgets. Each stores its own
+# Button and Slider reusable widgets. Each stores its own
 # rectangle and hit-tests a point; the View draws them and the
 # Controller dispatches clicks/drags.
 
 class Button:
+    """A clickable rectangle. Optional callbacks drive dynamic highlight
+    (getActive), dynamic label text (getLabel), and a dimmed state
+    (dimmedWhen)."""
+
     def __init__(self, x, y, w, h, label, action, getActive=None,
                  getLabel=None, dimmedWhen=None):
         self.x = x
@@ -356,6 +356,9 @@ class Button:
 
 
 class Slider:
+    """A horizontal value slider bound to a model field through getVal/setVal,
+    mapping the mouse x position to a value in [lo, hi]."""
+
     def __init__(self, x, y, w, label, lo, hi, getVal, setVal, integer=False,
                  dimmedWhen=None):
         self.x = x
@@ -393,13 +396,11 @@ class Slider:
 
 # ---------------- LAYOUT ----------------
 
-# ================================================================
-# EXEMPT (supplementary): advanced responsive layout math.
+# advanced responsive layout math.
 # Covers: layout (percentage-based panel width, clamping, derived
 # content box that adapts to any window size / fullscreen).
-# The surrounding fixed-position widget construction is NON-EXEMPT;
+# The surrounding fixed-position widget construction
 # only this adaptive sizing calculation is exempt.
-# ================================================================
 
 # Compute all layout geometry from the CURRENT window size. Called at
 # startup and again on every resize, so nothing is tied to 1200x800.
@@ -419,16 +420,14 @@ def layout(app):
     app.px = app.panelX + app.panelPad
     app.pw = panelW - 2 * app.panelPad
 
-# ================ END EXEMPT: responsive layout math ============
 
-
-# NON-EXEMPT: canvas center used to place/center the seed.
+# canvas center used to place/center the seed.
 def canvasCenter(app):
     return (app.canvasW / 2, app.height / 2)
 
 
 # ---------------- CONTROLLER ----------------
-# NON-EXEMPT: core MVC application state and setup. onAppStart also
+# core MVC application state and setup. onAppStart also
 # initializes state for the exempt features (viewport, modulation);
 # those variables are only consumed by their exempt functions.
 
@@ -463,19 +462,15 @@ def onAppStart(app):
     app.selectedSpec = 0               # index into the active rule's specs
     app.generations = []
 
-    # ===== EXEMPT CODE: variation state init (controlled randomness) =====
     app.variation = Variation()        # controlled randomness (off by default)
-    # ===== END EXEMPT CODE: variation state init =====
 
-    # ===== EXEMPT CODE: playback state init (animated playback) =====
-    # --- M6: generation playback (reveals generations over time) ---
+    # generation playback (reveals generations over time)
     app.playing = False
     app.playLoop = True
     app.playSpeed = 2.0                # generations revealed per second
     app.playProgress = 0.0            # current revealed generation (float)
-    # ===== END EXEMPT CODE: playback state init =====
 
-    # --- M6: continuous parameter modulation (sine over time) ---
+    # continuous parameter modulation (sine over time)
     app.modEnabled = False
     app.modField = 'angle'            # which child-spec field to animate
     app.modAmplitude = 30.0
@@ -511,11 +506,9 @@ def onAppStart(app):
     regenerate(app)
 
 
-# ================================================================
-# EXEMPT (supplementary): advanced responsive resize handler.
+# advanced responsive resize handler.
 # Covers: onResize. Recomputes the exempt layout() and rebuilds
 # widgets so the UI adapts to window size changes / fullscreen.
-# ================================================================
 def onResize(app):
     layout(app)
     cx, cy = canvasCenter(app)
@@ -523,8 +516,6 @@ def onResize(app):
     app.shape.y = cy
     buildWidgets(app)
     regenerate(app)
-
-# ================ END EXEMPT: responsive resize ================
 
 
 def activeRule(app):
@@ -656,7 +647,6 @@ def resetComposition(app):
     onAppStart(app)
 
 
-# ===== EXEMPT CODE: variation actions (controlled randomness) =====
 # Covers setVarField, toggleVariation, reseed, resetVariation: the button
 # and slider handlers for the controlled-randomness feature.
 
@@ -680,10 +670,8 @@ def resetVariation(app):
     keepSeed = app.variation.seed
     app.variation = Variation(seed=keepSeed)
     regenerate(app)
-# ===== END EXEMPT CODE: variation actions =====
 
 
-# ===== EXEMPT CODE: playback actions (animated playback) =====
 # Covers maxGenIndex, playPlay, playPause, playRestart, toggleLoop,
 # revealedGen: the play/pause/restart/loop handlers and the helpers that
 # report how many generations the animation has revealed so far.
@@ -715,17 +703,14 @@ def toggleLoop(app):
 # How many generations playback has revealed so far (0..maxGenIndex).
 def revealedGen(app):
     return int(app.playProgress)
-# ===== END EXEMPT CODE: playback actions =====
 
 
-# ================================================================
-# EXEMPT (supplementary): sinusoidal parameter modulation.
+# sinusoidal parameter modulation.
 # Covers: toggleModulation, startModulation, stopModulation,
 # setModField (here) and the modulation branch inside onStep (marked
-# separately there). Does not count toward assessed features. It drives
+# separately there). It drives
 # a child-spec field with a sine wave and restores the original value
 # when stopped, so the underlying grammar is never changed.
-# ================================================================
 
 def toggleModulation(app):
     if app.modEnabled:
@@ -761,10 +746,8 @@ def setModField(app, field):
         stopModulation(app)
     app.modField = field
 
-# ================ END EXEMPT: parameter modulation =============
 
-
-# NON-EXEMPT: the shapes currently shown on the canvas, honoring
+# the shapes currently shown on the canvas, honoring
 # generation visibility and playback. Used by both the renderer and the
 # (exempt) SVG exporter.
 def visibleShapes(app):
@@ -774,10 +757,8 @@ def visibleShapes(app):
     return shapes
 
 
-# ================================================================
-# EXEMPT (supplementary): SVG export action (file I/O wiring).
+# SVG export action (file I/O wiring).
 # Covers: exportSvg. Delegates to the exempt buildSvg/writeSvg.
-# ================================================================
 def exportSvg(app):
     try:
         shapes = visibleShapes(app)
@@ -787,16 +768,13 @@ def exportSvg(app):
     except Exception as e:
         app.exportMessage = 'export failed: ' + str(e)
     app.exportMessageTimer = app.stepsPerSecond * 4   # show ~4 seconds
-# ================ END EXEMPT: SVG export action ================
 
 
-# ================================================================
-# EXEMPT (supplementary): advanced viewport mathematics.
+# advanced viewport mathematics.
 # Covers: visibleBounds, fitToCanvas, zoomBy, resetView (here) and
 # worldToScreen (marked separately in the VIEW section). Bounding-box
 # computation, automatic framing, and zoom/pan math. Does not count
-# toward assessed features. Framing only; never alters model geometry.
-# ================================================================
+# toward . Framing only; never alters model geometry.
 
 # World-space bounding box of all currently visible geometry.
 def visibleBounds(app):
@@ -849,18 +827,15 @@ def resetView(app):
     app.viewPanX = 0.0
     app.viewPanY = 0.0
 
-# ================ END EXEMPT: viewport mathematics =============
-
 
 # onStep is a CMU Graphics timer hook. Its entire body serves only
-# EXEMPT features (animated playback, sine modulation, and the SVG-export
-# message timer); each branch is marked EXEMPT inline below. The core
+# features (animated playback, sine modulation, and the SVG-export
+# message timer); The core
 # grammar editor does not depend on onStep.
 
 def onStep(app):
     dt = 1.0 / app.stepsPerSecond
 
-    # ===== EXEMPT CODE: playback timing step (animated playback) =====
     if app.playing:
         app.playProgress += app.playSpeed * dt
         if app.playProgress >= maxGenIndex(app):
@@ -869,9 +844,7 @@ def onStep(app):
             else:
                 app.playProgress = maxGenIndex(app)
                 app.playing = False
-    # ===== END EXEMPT CODE: playback timing step =====
 
-    # --- EXEMPT inline: sinusoidal modulation step (supplementary) ---
     if app.modEnabled:
         spec = selectedSpec(app)
         if spec is not None and app.modBaseValue is not None:
@@ -884,12 +857,9 @@ def onStep(app):
             heavy = totalShapeCount(app) > 1500
             if not heavy or app.modFrame % 3 == 0:
                 regenerate(app)
-    # --- END EXEMPT inline ---
 
-    # ===== EXEMPT CODE: export message countdown (supports SVG export) =====
     if app.exportMessageTimer > 0:
         app.exportMessageTimer -= 1
-    # ===== END EXEMPT CODE: export message countdown =====
 
     # Research workspace: fade the Lab status message.
     import lab_ui
@@ -919,14 +889,9 @@ def buildWidgets(app):
     lab_ui.buildLabTab(app, Button, Slider)
 
 
-# ================================================================
-# EXEMPT (supplementary): viewport toolbar construction.
-# Covers: buildViewButtons. Builds the fit/zoom/reset toolbar that
-# drives the exempt viewport math. Does not count toward assessed
-# features. The tab-bar and Grammar/Variation builders are NON-EXEMPT.
-# ================================================================
-# Viewport toolbar, pinned to the canvas bottom-right. Always visible and
-# always active (independent of the tab), like Rhino's viewport controls.
+# Viewport toolbar (buildViewButtons): the fit/zoom/reset controls, pinned to
+# the canvas bottom-right. Always visible and active independent of the tab,
+# like Rhino's viewport controls.
 def buildViewButtons(app):
     app.viewButtons = []
     bw = 64
@@ -941,10 +906,8 @@ def buildViewButtons(app):
         app.viewButtons.append(Button(x0 + i * (bw + gap), y, bw, bh,
                                       label, action))
 
-# ================ END EXEMPT: viewport toolbar =================
 
-
-# NON-EXEMPT: tab bar and the Grammar/Variation control builders below.
+# tab bar and the Grammar/Variation control builders below.
 def buildTabButtons(app):
     px = app.px
     pw = app.pw
@@ -953,16 +916,14 @@ def buildTabButtons(app):
     tw = (pw - (n - 1) * 8) / n
     for i, name in enumerate(app.tabs):
         bx = px + i * (tw + 8)
-        # The Button construction and loop are NON-EXEMPT. The two nested
+        # The two nested
         # lambda callback expressions below (immediately-invoked closures
-        # that bind the loop value `name`) are EXEMPT advanced callback
+        # that bind the loop value `name`) are advanced callback
         # construction.
         app.tabButtons.append(Button(
             bx, 58, tw, 26, name,
-            # ===== EXEMPT CODE: nested lambda callbacks =====
             (lambda nn: (lambda app: selectTab(app, nn)))(name),
             (lambda nn: (lambda app: app.activeTab == nn))(name)))
-            # ===== END EXEMPT CODE: nested lambda callbacks =====
 
 
 def buildGrammarTab(app):
@@ -981,26 +942,20 @@ def buildGrammarTab(app):
     # SEED (heading 94)
     for i, k in enumerate(KINDS):
         bx = px + i * (bw + 8)
-        # Button construction / loop NON-EXEMPT; nested lambda callbacks EXEMPT.
         buttons.append(Button(
             bx, 106, bw, 26, k,
-            # ===== EXEMPT CODE: nested lambda callbacks =====
             (lambda kk: (lambda app: setSeedKind(app, kk)))(k),
             (lambda kk: (lambda app: app.shape.kind == kk))(k)))
-            # ===== END EXEMPT CODE: nested lambda callbacks =====
 
     # RULE PRESET (heading 162)
     presetNames = [r.name for r in app.presets]
     for i, name in enumerate(presetNames):
         bx = px + i * (bw + 8)
-        # Button construction / loop NON-EXEMPT; nested lambda callbacks EXEMPT.
         buttons.append(Button(
             bx, 174, bw, 26, name,
-            # ===== EXEMPT CODE: nested lambda callbacks =====
             (lambda ii: (lambda app: selectPreset(app, ii)))(i),
             (lambda ii: (lambda app: app.customRule is None
                          and app.ruleIndex == ii))(i)))
-            # ===== END EXEMPT CODE: nested lambda callbacks =====
 
     # GENERATION (heading 242)
     sliders.append(Slider(
@@ -1049,13 +1004,10 @@ def buildGrammarTab(app):
     # MATCHES PARENT KIND (heading 682)
     for i, k in enumerate(KINDS):
         bx = px + i * (bw + 8)
-        # Button construction / loop NON-EXEMPT; nested lambda callbacks EXEMPT.
         buttons.append(Button(
             bx, 696, bw, 24, k,
-            # ===== EXEMPT CODE: nested lambda callbacks =====
             (lambda kk: (lambda app: toggleMatchKind(app, kk)))(k),
             (lambda kk: (lambda app: ruleMatchesKind(app, kk)))(k)))
-            # ===== END EXEMPT CODE: nested lambda callbacks =====
 
     buttons.append(Button(px, 752, pw, 28, 'reset composition',
                           resetComposition))
@@ -1063,7 +1015,6 @@ def buildGrammarTab(app):
     app.widgetsByTab['Grammar'] = (buttons, sliders)
 
 
-# ===== EXEMPT CODE: Variation tab UI (controlled randomness) =====
 # Builds the entire Variation tab: the randomness toggle, the amount
 # sliders (position/rotation/scale/omission), and the seed / reseed /
 # reset-variation controls. All of it supports only the exempt
@@ -1117,13 +1068,9 @@ def buildVariationTab(app):
                           resetVariation, dimmedWhen=off))
 
     app.widgetsByTab['Variation'] = (buttons, sliders)
-# ===== END EXEMPT CODE: Variation tab UI =====
 
 
-# MIXED builder: PLAYBACK controls are EXEMPT (animated playback), and
-# MODULATION and EXPORT controls are EXEMPT (sine modulation / SVG export).
-# Each exempt sub-section is marked inline. The function itself is a basic
-# builder; only its contents support exempt features.
+# Output tab builder: PLAYBACK, MODULATION, and EXPORT controls.
 def buildOutputTab(app):
     px = app.px
     pw = app.pw
@@ -1132,7 +1079,6 @@ def buildOutputTab(app):
     buttons = []
     sliders = []
 
-    # ===== EXEMPT CODE: playback controls (animated playback) =====
     # PLAYBACK (heading 94)
     buttons.append(Button(px, 106, quarter, 26, 'play', playPlay,
                           lambda app: app.playing))
@@ -1146,9 +1092,7 @@ def buildOutputTab(app):
         px, 162, pw, 'speed (gens/sec)', 0.5, 8.0,
         lambda app: app.playSpeed,
         lambda app, v: setattr(app, 'playSpeed', v)))
-    # ===== END EXEMPT CODE: playback controls =====
 
-    # --- EXEMPT inline: MODULATION controls (supplementary) ---
     # MODULATION (heading 210)
     buttons.append(Button(px, 222, pw, 26, 'modulate active child',
                           toggleModulation, lambda app: app.modEnabled))
@@ -1169,13 +1113,10 @@ def buildOutputTab(app):
         px, 350, pw, 'mod speed', 0.1, 3.0,
         lambda app: app.modSpeed,
         lambda app, v: setattr(app, 'modSpeed', v)))
-    # --- END EXEMPT inline: MODULATION controls ---
 
-    # --- EXEMPT inline: EXPORT control (supplementary) ---
     # EXPORT (heading 396)
     buttons.append(Button(px, 408, pw, 28, 'export visible as SVG',
                           exportSvg))
-    # --- END EXEMPT inline: EXPORT control ---
 
     app.widgetsByTab['Output'] = (buttons, sliders)
 
@@ -1216,17 +1157,15 @@ def activeWidgets(app):
     return app.widgetsByTab[app.activeTab]
 
 
-# NON-EXEMPT: basic mouse dispatch to buttons/sliders. The viewport
-# toolbar dispatch and canvas-pan start are EXEMPT and marked inline.
+# basic mouse dispatch to buttons/sliders. The viewport
+# toolbar dispatch and canvas-pan start
 def onMousePress(app, mx, my):
     app.activeSlider = None
     app.panning = False
-    # --- EXEMPT inline: viewport toolbar dispatch (supplementary) ---
     for b in app.viewButtons:         # viewport toolbar is always active
         if b.hit(mx, my):
             b.action(app)
             return
-    # --- END EXEMPT inline ---
     for b in app.tabButtons:          # tab bar is always available
         if b.hit(mx, my):
             b.action(app)
@@ -1247,25 +1186,21 @@ def onMousePress(app, mx, my):
         if lab_ui.labCanvasClick(app, mx, my):
             return
         return                        # Lab canvas never pans/drags geometry
-    # --- EXEMPT inline: start a viewport pan on empty canvas ---
     if mx < app.canvasW:
         app.panning = True
         app.panLastX = mx
         app.panLastY = my
-    # --- END EXEMPT inline ---
 
 
-# NON-EXEMPT: slider drag. The pan branch is EXEMPT (viewport framing).
+# Slider drag; the pan branch drives viewport framing.
 def onMouseDrag(app, mx, my):
     if app.activeSlider is not None:
         app.activeSlider.setFromMouse(app, mx)
-    # --- EXEMPT inline: viewport pan drag (supplementary) ---
     elif app.panning:                 # drag the view, not the geometry
         app.viewPanX += mx - app.panLastX
         app.viewPanY += my - app.panLastY
         app.panLastX = mx
         app.panLastY = my
-    # --- END EXEMPT inline ---
 
 
 def onMouseRelease(app, mx, my):
@@ -1309,15 +1244,12 @@ def onKeyPress(app, key):
         genPrev(app)
     elif key == '.' or key == '>':
         genNext(app)
-    # --- EXEMPT inline: space toggles animated playback ---
     elif key == 'space':
         if app.playing:
             playPause(app)
         else:
             playPlay(app)
         return
-    # --- END EXEMPT inline ---
-    # --- EXEMPT inline: export + viewport keys (supplementary) ---
     elif key == 'e':                  # SVG export (exempt)
         exportSvg(app)
         return
@@ -1333,7 +1265,6 @@ def onKeyPress(app, key):
     elif key == 'v':                  # reset view (exempt)
         resetView(app)
         return
-    # --- END EXEMPT inline ---
     elif key == 'r':
         resetComposition(app)
         return
@@ -1343,12 +1274,10 @@ def onKeyPress(app, key):
 # ---------------- VIEW ----------------
 
 
-# ================================================================
-# EXEMPT (supplementary): world->screen viewport transform.
+# world->screen viewport transform.
 # Covers: worldToScreen. Maps model coordinates to screen coordinates
-# for the zoom/pan camera. Does not count toward assessed features.
+# for the zoom/pan camera.
 # Model-space geometry (shape.x/y, worldPoints, SVG) is never changed.
-# ================================================================
 def worldToScreen(app, wx, wy):
     cx = app.canvasW / 2
     cy = app.height / 2
@@ -1356,10 +1285,8 @@ def worldToScreen(app, wx, wy):
     sy = (wy - cy) * app.viewZoom + cy + app.viewPanY
     return (sx, sy)
 
-# ================ END EXEMPT: world->screen transform ==========
 
-
-# NON-EXEMPT: basic shape rendering (circle via drawCircle, polygon via
+# basic shape rendering (circle via drawCircle, polygon via
 # drawPolygon). The per-point worldToScreen() calls are the exempt
 # viewport transform. With an identity viewport (zoom 1, pan 0) this
 # draws shapes directly at their world coordinates.
@@ -1380,25 +1307,20 @@ def drawShape(app, shape):
         drawPolygon(*pts, fill=None, border=shape.color, borderWidth=1.5)
 
 
-# ===== EXEMPT CODE: playback visibility predicate (animated playback) =====
 def playbackActive(app):
     # playback drives visibility whenever it is running or paused partway
     return app.playing or app.playProgress > 0
-# ===== END EXEMPT CODE: playback visibility predicate =====
 
 
-# MIXED: NON-EXEMPT core generation-visibility selection (all / selected
-# generation, honoring the seed toggle). The leading playback branch is
-# EXEMPT (animated progressive reveal) and marked inline.
+# Generation-visibility selection (all / selected generation, honoring the
+# seed toggle). The leading branch handles animated progressive reveal.
 def visibleGenIndices(app):
-    # --- EXEMPT inline: playback progressive-reveal branch ---
     if playbackActive(app):
         reveal = revealedGen(app)
         if app.showAllGens:            # cumulative history: 0..reveal
             indices = list(range(reveal + 1))
         else:                          # single generation: just the current
             indices = [reveal]
-    # --- END EXEMPT inline ---
     elif app.showAllGens:
         indices = list(range(len(app.generations)))
     else:
@@ -1414,8 +1336,8 @@ def visibleShapeCount(app):
     return sum(len(app.generations[i]) for i in visibleGenIndices(app))
 
 
-# NON-EXEMPT: draw the canvas, the visible generations, and the
-# panel divider. The viewport toolbar draw at the end is EXEMPT inline.
+# draw the canvas, the visible generations, and the
+# panel divider.
 def drawCanvasArea(app):
     drawRect(0, 0, app.canvasW, app.height, fill=app.paper)
     for i in visibleGenIndices(app):
@@ -1426,10 +1348,8 @@ def drawCanvasArea(app):
              fill=app.panelBg)
     drawLine(app.canvasW, 0, app.canvasW, app.height,
              fill=app.gray, lineWidth=1)
-    # --- EXEMPT inline: viewport toolbar draw (supplementary) ---
     for b in app.viewButtons:
         drawButton(app, b)
-    # --- END EXEMPT inline ---
 
 
 def drawButton(app, b):
@@ -1520,7 +1440,6 @@ def drawGrammarHeadings(app):
     sectionLabel(app, 'MATCHES PARENT KIND', 682)
 
 
-# ===== EXEMPT CODE: Variation tab headings (controlled randomness) =====
 # Draws the Variation tab's section labels and reproducibility note.
 def drawVariationHeadings(app):
     px = app.px
@@ -1534,7 +1453,6 @@ def drawVariationHeadings(app):
     # a short note so the seed's purpose (reproducibility) is clear
     drawLabel('same seed -> same composition', px, 436, size=11,
               align='left', fill=app.grayText, font='monospace')
-# ===== END EXEMPT CODE: Variation tab headings =====
 
 
 def drawOutputHeadings(app):
@@ -1575,7 +1493,6 @@ def drawMetadata(app):
     drawLabel(text, 20, app.height - 20, size=12, align='left',
               fill=app.grayText, font='monospace')
 
-    # ===== EXEMPT CODE: playback status readout (animated playback) =====
     # playback status stays visible on every tab
     if playbackActive(app):
         state = 'playing' if app.playing else 'paused'
@@ -1583,18 +1500,13 @@ def drawMetadata(app):
                   f'  x{app.playSpeed:.1f}')
         drawLabel(status, 20, app.height - 40, size=12, align='left',
                   fill=app.accent, font='monospace')
-    # ===== END EXEMPT CODE: playback status readout =====
-    # --- EXEMPT inline: modulation status (sine modulation) ---
     if app.modEnabled:
         drawLabel(f'modulating {app.modField}', 20, app.height - 60,
                   size=12, align='left', fill=app.accent, font='monospace')
-    # --- END EXEMPT inline ---
 
-    # --- EXEMPT inline: transient export message (SVG export) ---
     if app.exportMessageTimer > 0 and app.exportMessage:
         drawLabel(app.exportMessage, app.canvasW / 2, app.height - 20,
                   size=12, fill=app.ink, font='monospace')
-    # --- END EXEMPT inline ---
 
 
 def redrawAll(app):
@@ -1608,12 +1520,10 @@ def redrawAll(app):
         drawMetadata(app)
 
 
-# ================================================================
-# EXEMPT (supplementary): automated self-testing infrastructure.
+# automated self-testing infrastructure.
 # Covers: approxEqual, runTransformTests, and the `test` branch of
 # main(). Headless checks used during development; does not count
-# toward assessed features or interactivity.
-# ================================================================
+# toward or interactivity.
 # ---------------- SELF-TEST ----------------
 # Headless checks. Run with: python main.py test
 
@@ -1730,8 +1640,7 @@ def runTransformTests():
     print(f'13 max cap          : {"PASS" if ok else "FAIL"}')
     passed += 1 if ok else 0
 
-    # --- M4: rule editing ---
-
+    # rule editing
     # 14) copy independence: editing a copy must not change the original.
     total += 1
     orig = Rule('p', [childSpec(scale=0.5)], matchKinds=['square'])
@@ -1778,7 +1687,7 @@ def runTransformTests():
     print(f'17 kind cycle       : {"PASS" if ok else "FAIL"}')
     passed += 1 if ok else 0
 
-    # --- M5: controlled randomness ---
+    # controlled randomness
     varSeed = Shape('square', 350, 350, scale=200)
 
     def centers(gens):
@@ -1831,8 +1740,7 @@ def runTransformTests():
           f'  omit={nOmit} full={nFull}')
     passed += 1 if ok else 0
 
-    # --- M6: playback / modulation / export ---
-
+    # playback / modulation / export
     # 23) SVG export geometry: polygons carry their world points; circles
     # carry center + radius. The viewBox uses the canvas dimensions.
     total += 1
@@ -1902,7 +1810,7 @@ def runTransformTests():
     print(f'28 playback reveal  : {"PASS" if ok else "FAIL"}')
     passed += 1 if ok else 0
 
-    # --- viewport (framing is separate from model geometry) ---
+    # viewport (framing is separate from model geometry)
 
     # 29) SVG export is identical whether the viewport is zoomed/panned or
     # reset, proving framing does not leak into model-space geometry.
@@ -1946,17 +1854,15 @@ def runTransformTests():
     print(f'--- {passed}/{total} tests passed ---')
     return passed == total
 
-# ================ END EXEMPT: self-testing infrastructure ======
 
-
-# NON-EXEMPT: normal entry point (runApp). The `test` branch dispatches
-# to the EXEMPT self-test infrastructure above.
+# normal entry point (runApp). The `test` branch dispatches
+# to the self-test functions above.
 def main():
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'test':
-        runTransformTests()      # EXEMPT path (self-tests)
+        runTransformTests()
     else:
-        runApp()                 # NON-EXEMPT path (launches the app)
+        runApp()
 
 
 # Guard the entry point so the research layer (lab.py) and headless tests
