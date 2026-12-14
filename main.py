@@ -17,9 +17,7 @@ turns this tool into an interactive computational-design laboratory:
 incremental derivation, a branching derivation history, and a comparative
 research workspace. See README.md.
 
-GRAMMAR began as a course term project and was subsequently extended into the
-research instrument described here. Portions of the codebase were developed
-with AI assistance.
+Portions of the codebase were developed with AI assistance.
 """
 
 from cmu_graphics import *
